@@ -4181,3 +4181,1093 @@ By completing this chapter, you can:
 * Monitor deployments and pipelines effectively
 
 ---
+## **CHAPTER 13 – MONITORING AND ALERTING WITH PROMETHEUS, GRAFANA, AND ZABBIX**
+
+---
+
+# **13.1 Introduction**
+
+In DevOps, **monitoring and alerting** are critical for ensuring application and infrastructure reliability. This chapter explains how to implement monitoring using **Prometheus**, **Grafana**, and **Zabbix**, along with automated alerting for incidents.
+
+**Key Concepts:**
+
+| Tool         | Purpose                                                              |
+| ------------ | -------------------------------------------------------------------- |
+| Prometheus   | Open-source monitoring & time-series database for metrics collection |
+| Grafana      | Visualization tool to create dashboards and analyze metrics          |
+| Alertmanager | Prometheus module to send alerts based on rules (email, Slack, etc.) |
+| Zabbix       | Infrastructure monitoring for hosts, networks, and applications      |
+
+---
+
+# **13.2 Prometheus Setup**
+
+**Step 1: Install Prometheus on Ubuntu**
+
+```bash
+sudo useradd --no-create-home --shell /bin/false prometheus
+sudo mkdir /etc/prometheus
+sudo mkdir /var/lib/prometheus
+wget https://github.com/prometheus/prometheus/releases/download/v2.50.0/prometheus-2.50.0.linux-amd64.tar.gz
+tar xvfz prometheus-2.50.0.linux-amd64.tar.gz
+sudo cp prometheus-2.50.0.linux-amd64/prometheus /usr/local/bin/
+sudo cp prometheus-2.50.0.linux-amd64/promtool /usr/local/bin/
+```
+
+**Step 2: Configure Prometheus (`prometheus.yml`)**
+
+```yaml
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: 'node_exporter'
+    static_configs:
+      - targets: ['localhost:9100']
+```
+
+**Step 3: Start Prometheus**
+
+```bash
+prometheus --config.file=/etc/prometheus/prometheus.yml
+```
+
+* Access web UI at: `http://<server-ip>:9090`
+
+---
+
+# **13.3 Node Exporter Setup (System Metrics)**
+
+1. Download and run Node Exporter:
+
+```bash
+wget https://github.com/prometheus/node_exporter/releases/download/v1.7.0/node_exporter-1.7.0.linux-amd64.tar.gz
+tar xvfz node_exporter-1.7.0.linux-amd64.tar.gz
+cd node_exporter-1.7.0.linux-amd64
+./node_exporter &
+```
+
+* Prometheus now scrapes metrics from Node Exporter (CPU, Memory, Disk, Network)
+
+---
+
+# **13.4 Grafana Setup**
+
+**Step 1: Install Grafana**
+
+```bash
+sudo apt-get install -y software-properties-common
+sudo add-apt-repository "deb https://packages.grafana.com/oss/deb stable main"
+sudo apt-get update
+sudo apt-get install grafana
+sudo systemctl start grafana-server
+sudo systemctl enable grafana-server
+```
+
+**Step 2: Configure Grafana**
+
+* Access Grafana Web UI: `http://<server-ip>:3000` (default login: admin/admin)
+* Add **Prometheus** as a data source
+* Create dashboards for:
+
+  * CPU Usage
+  * Memory Usage
+  * Network Traffic
+  * Pod Status (Kubernetes metrics)
+
+---
+
+# **13.5 Prometheus Alertmanager**
+
+**Step 1: Install Alertmanager**
+
+```bash
+wget https://github.com/prometheus/alertmanager/releases/download/v0.26.0/alertmanager-0.26.0.linux-amd64.tar.gz
+tar xvfz alertmanager-0.26.0.linux-amd64.tar.gz
+cd alertmanager-0.26.0.linux-amd64
+./alertmanager --config.file=alertmanager.yml &
+```
+
+**Step 2: Configure Alertmanager (`alertmanager.yml`)**
+
+```yaml
+global:
+  smtp_smarthost: 'smtp.gmail.com:587'
+  smtp_from: 'alert@company.com'
+  smtp_auth_username: 'alert@company.com'
+  smtp_auth_password: 'password'
+
+route:
+  receiver: 'email-alert'
+receivers:
+  - name: 'email-alert'
+    email_configs:
+      - to: 'admin@company.com'
+```
+
+**Step 3: Create Prometheus Alert Rules (`alert.rules`)**
+
+```yaml
+groups:
+- name: cpu_alert
+  rules:
+  - alert: HighCPUUsage
+    expr: node_cpu_seconds_total{mode="idle"} < 20
+    for: 2m
+    labels:
+      severity: critical
+    annotations:
+      summary: "CPU usage is above 80%"
+```
+
+* Prometheus + Alertmanager will send email alerts when metrics exceed thresholds.
+
+---
+
+# **13.6 Zabbix Setup**
+
+1. **Install Zabbix Server**
+
+```bash
+sudo apt update
+sudo apt install zabbix-server-mysql zabbix-frontend-php zabbix-apache-conf zabbix-agent -y
+```
+
+2. **Configure Database for Zabbix**
+
+```bash
+mysql -uroot -p
+create database zabbix character set utf8 collate utf8_bin;
+create user zabbix@localhost identified by 'password';
+grant all privileges on zabbix.* to zabbix@localhost;
+```
+
+3. **Import initial schema**
+
+```bash
+zcat /usr/share/doc/zabbix-server-mysql*/create.sql.gz | mysql -uzabbix -p zabbix
+```
+
+4. **Start Zabbix Server and Agent**
+
+```bash
+sudo systemctl restart zabbix-server zabbix-agent apache2
+sudo systemctl enable zabbix-server zabbix-agent apache2
+```
+
+* Access Zabbix Web UI: `http://<server-ip>/zabbix`
+* Add hosts, templates, and configure **triggers for alerts**.
+
+---
+
+# **13.7 Monitoring Kubernetes with Grafana & Prometheus**
+
+* Install **kube-state-metrics** for detailed Kubernetes metrics
+* Configure Grafana dashboards for:
+
+  * Pod health
+  * Node usage
+  * Deployment status
+  * HPA metrics
+
+---
+
+# **13.8 Summary of Chapter 13**
+
+By completing this chapter, you can:
+
+* Monitor **system and application metrics** using Prometheus
+* Visualize metrics with Grafana dashboards
+* Configure **alerts using Alertmanager**
+* Monitor servers, applications, and networks using Zabbix
+* Ensure **real-time monitoring** of Kubernetes clusters and microservices
+
+---
+## **CHAPTER 14 – SECURITY & IAM (Identity and Access Management) IN DEVOPS**
+
+---
+
+# **14.1 Introduction**
+
+Security is a **critical pillar** of DevOps (often called DevSecOps). Every stage of the CI/CD pipeline, cloud infrastructure, and application deployment must consider **access control, secrets management, and compliance**.
+
+**Key Concepts:**
+
+| Term               | Description                                                       |
+| ------------------ | ----------------------------------------------------------------- |
+| IAM                | Identity and Access Management; controls user access to resources |
+| Secrets Management | Secure storage of sensitive data like passwords, API keys, tokens |
+| RBAC               | Role-Based Access Control; grants permissions based on roles      |
+| MFA                | Multi-Factor Authentication; adds extra security layer            |
+| DevSecOps          | Integrating security practices within the DevOps workflow         |
+
+---
+
+# **14.2 AWS IAM**
+
+AWS IAM allows you to **securely manage users, groups, roles, and permissions**.
+
+**Step 1: Create an IAM User**
+
+1. Go to AWS Management Console → IAM → Users → Add User
+2. Enter a username (e.g., `devops-intern`)
+3. Select **Programmatic access** for CLI/SDK and **AWS Management Console access** for GUI
+
+**Step 2: Assign Permissions**
+
+* Option 1: Attach existing policy directly (e.g., `AdministratorAccess`)
+* Option 2: Use **groups** and attach policies (best practice)
+
+**Step 3: Enable MFA (Multi-Factor Authentication)**
+
+1. Select the user → Security credentials → Manage MFA
+2. Use a virtual MFA device (Google Authenticator or Authy)
+
+---
+
+# **14.3 IAM Roles and Policies**
+
+**Roles** allow AWS services to **assume permissions** without storing credentials.
+
+**Step 1: Create an IAM Role**
+
+* Go to IAM → Roles → Create Role → Select AWS Service (e.g., EC2, Lambda)
+* Attach policies (e.g., `AmazonS3FullAccess`)
+
+**Step 2: Use the Role in EC2**
+
+* Launch EC2 instance → IAM Role → select the created role
+* Now the instance can access S3 or other services **without storing credentials**
+
+**Step 3: Custom IAM Policy Example**
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket", "s3:GetObject"],
+      "Resource": ["arn:aws:s3:::my-bucket", "arn:aws:s3:::my-bucket/*"]
+    }
+  ]
+}
+```
+
+---
+
+# **14.4 Secrets Management**
+
+Sensitive information must never be hardcoded.
+
+**Tools for Secrets Management:**
+
+| Tool                | Purpose                                                      |
+| ------------------- | ------------------------------------------------------------ |
+| AWS Secrets Manager | Store and rotate secrets for AWS resources                   |
+| HashiCorp Vault     | Centralized secret storage with fine-grained access control  |
+| Kubernetes Secrets  | Store sensitive configuration for pods (passwords, API keys) |
+
+**Step 1: Store Secret in AWS Secrets Manager**
+
+1. Go to AWS Secrets Manager → Store a new secret
+2. Select secret type (e.g., Credentials for RDS)
+3. Attach IAM policy to EC2 or Lambda to retrieve the secret
+
+**Step 2: Use Secrets in Kubernetes**
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: db-secret
+type: Opaque
+data:
+  username: YWRtaW4=   # base64 encoded
+  password: cGFzc3dvcmQ=  # base64 encoded
+```
+
+* Mount secret in pod using `envFrom` or `volume`
+
+---
+
+# **14.5 RBAC in Kubernetes**
+
+Kubernetes Role-Based Access Control restricts **who can do what**.
+
+**Step 1: Create Role**
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  namespace: dev
+  name: pod-reader
+rules:
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "watch", "list"]
+```
+
+**Step 2: Create RoleBinding**
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: read-pods
+  namespace: dev
+subjects:
+- kind: User
+  name: dev-user
+  apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: pod-reader
+  apiGroup: rbac.authorization.k8s.io
+```
+
+* Now `dev-user` can only read pods in the `dev` namespace.
+
+---
+
+# **14.6 Security Best Practices in DevOps**
+
+1. **Use Least Privilege Access** – only grant necessary permissions
+2. **Rotate Secrets Regularly** – use Secrets Manager or Vault
+3. **Enable Logging & Auditing** – CloudTrail, Kubernetes Audit Logs
+4. **Implement MFA** – enforce for all privileged accounts
+5. **Scan Container Images** – use tools like Trivy, Clair, or Anchore
+6. **Patch & Update** – always keep OS, containers, and dependencies updated
+
+---
+
+# **14.7 Summary of Chapter 14**
+
+By completing this chapter, you can:
+
+* Manage **users, roles, and permissions** in AWS and Kubernetes
+* Store and manage **secrets securely**
+* Apply **RBAC to restrict access**
+* Enforce **security best practices** in DevOps pipelines
+
+---
+## **CHAPTER 15 – ADVANCED DEPLOYMENT STRATEGIES (BLUE/GREEN, CANARY, A/B)**
+
+---
+
+# **15.1 Introduction**
+
+In modern DevOps, deploying updates to production **without downtime or service disruption** is essential. Advanced deployment strategies help **roll out changes safely** while minimizing risk.
+
+**Key Concepts:**
+
+| Strategy              | Description                                                           |
+| --------------------- | --------------------------------------------------------------------- |
+| Blue/Green Deployment | Two identical environments; switch traffic to new version instantly   |
+| Canary Deployment     | Gradually release updates to a small percentage of users              |
+| A/B Deployment        | Serve different versions of a feature to subsets of users for testing |
+
+---
+
+# **15.2 Blue/Green Deployment**
+
+**Step 1: Set Up Two Environments**
+
+* **Blue Environment**: Current live version
+* **Green Environment**: New version for testing
+
+**Step 2: Deploy New Version in Green**
+
+```bash
+kubectl apply -f deployment-green.yaml
+```
+
+**Step 3: Test Green Environment**
+
+* Verify functionality without affecting Blue (live users)
+
+**Step 4: Switch Traffic**
+
+* Update service to point to Green environment:
+
+```bash
+kubectl apply -f service-green.yaml
+```
+
+* Blue environment remains as a backup in case of rollback
+
+---
+
+# **15.3 Canary Deployment**
+
+**Step 1: Deploy Canary Version**
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-canary
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: todo
+      version: canary
+  template:
+    metadata:
+      labels:
+        app: todo
+        version: canary
+    spec:
+      containers:
+      - name: todo
+        image: myregistry/todo:canary
+        ports:
+        - containerPort: 8080
+```
+
+**Step 2: Update Service to Split Traffic**
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-service
+spec:
+  selector:
+    app: todo
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8080
+```
+
+* Initially, only a small percentage of users hit the canary version
+* Gradually increase traffic as confidence grows
+
+---
+
+# **15.4 A/B Deployment**
+
+**Step 1: Deploy Two Versions (A and B)**
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: studentapp-v1
+spec:
+  replicas: 2
+  template:
+    metadata:
+      labels:
+        app: studentapp
+        version: v1
+    spec:
+      containers:
+      - name: studentapp
+        image: myregistry/studentapp:v1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: studentapp-v2
+spec:
+  replicas: 2
+  template:
+    metadata:
+      labels:
+        app: studentapp
+        version: v2
+    spec:
+      containers:
+      - name: studentapp
+        image: myregistry/studentapp:v2
+```
+
+**Step 2: Configure Traffic Routing**
+
+* Use **Ingress rules** or **load balancer** to send a subset of users to each version
+* Measure metrics and collect user feedback to decide which version performs better
+
+---
+
+# **15.5 Implementing Deployments with Jenkins & ArgoCD**
+
+**Blue/Green Deployment in Jenkins Pipeline:**
+
+```groovy
+stage('Deploy Green') {
+  steps {
+    sh 'kubectl apply -f deployment-green.yaml'
+  }
+}
+stage('Switch Traffic') {
+  steps {
+    sh 'kubectl apply -f service-green.yaml'
+  }
+}
+```
+
+**Canary Deployment with Jenkins & Kubernetes:**
+
+* Use pipeline to **increment replicas gradually**
+* Monitor metrics via Prometheus/Grafana
+* Roll back if metrics exceed thresholds
+
+**ArgoCD Deployment:**
+
+* ArgoCD can automate **progressive delivery** for Canary and Blue/Green deployments
+* Sync new application manifests with Kubernetes clusters
+
+---
+
+# **15.6 Advantages & Best Practices**
+
+| Strategy   | Pros                                    | Best Practices                                    |
+| ---------- | --------------------------------------- | ------------------------------------------------- |
+| Blue/Green | Instant rollback, minimal downtime      | Keep environments identical; automate switch      |
+| Canary     | Reduced risk; early detection of issues | Monitor metrics, gradually increase traffic       |
+| A/B        | Test features in production             | Use feature flags and routing for precise control |
+
+**Tips:**
+
+* Always **monitor metrics** (CPU, memory, errors, response time) during deployment
+* Keep a **rollback plan** ready
+* Use **automated pipelines** for consistency and repeatability
+
+---
+
+# **15.7 Summary of Chapter 15**
+
+By completing this chapter, you can:
+
+* Implement **Blue/Green deployments** to reduce downtime
+* Deploy **Canary releases** for safe incremental updates
+* Conduct **A/B testing** to validate new features in production
+* Integrate advanced deployments into **CI/CD pipelines** using Jenkins and ArgoCD
+
+---
+## **CHAPTER 16 – LOGGING & ELK STACK (ELASTICSEARCH, LOGSTASH, KIBANA)**
+
+---
+
+# **16.1 Introduction**
+
+In DevOps, **centralized logging** is crucial for monitoring, troubleshooting, and debugging applications and infrastructure. The **ELK Stack** is the industry-standard solution for this:
+
+| Component     | Purpose                                                         |
+| ------------- | --------------------------------------------------------------- |
+| Elasticsearch | Stores and indexes logs for fast search and analytics           |
+| Logstash      | Ingests, parses, and transforms logs from multiple sources      |
+| Kibana        | Visualizes logs and metrics with dashboards                     |
+| Beats         | Lightweight agents that ship logs from servers to Elasticsearch |
+
+---
+
+# **16.2 Installing ELK Stack**
+
+**Step 1: Install Elasticsearch**
+
+```bash
+wget https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-8.8.1-linux-x86_64.tar.gz
+tar -xzf elasticsearch-8.8.1-linux-x86_64.tar.gz
+cd elasticsearch-8.8.1
+./bin/elasticsearch
+```
+
+* Access Elasticsearch: `http://localhost:9200`
+
+**Step 2: Install Kibana**
+
+```bash
+wget https://artifacts.elastic.co/downloads/kibana/kibana-8.8.1-linux-x86_64.tar.gz
+tar -xzf kibana-8.8.1-linux-x86_64.tar.gz
+cd kibana-8.8.1
+./bin/kibana
+```
+
+* Access Kibana: `http://localhost:5601`
+
+**Step 3: Install Logstash**
+
+```bash
+wget https://artifacts.elastic.co/downloads/logstash/logstash-8.8.1-linux-x86_64.tar.gz
+tar -xzf logstash-8.8.1-linux-x86_64.tar.gz
+cd logstash-8.8.1
+```
+
+---
+
+# **16.3 Configuring Logstash**
+
+**Example: Ingest logs from Apache server**
+
+Create `apache.conf`:
+
+```bash
+input {
+  file {
+    path => "/var/log/apache2/access.log"
+    start_position => "beginning"
+  }
+}
+
+filter {
+  grok {
+    match => { "message" => "%{COMBINEDAPACHELOG}" }
+  }
+  date {
+    match => [ "timestamp" , "dd/MMM/yyyy:HH:mm:ss Z" ]
+  }
+}
+
+output {
+  elasticsearch {
+    hosts => ["localhost:9200"]
+    index => "apache-logs-%{+YYYY.MM.dd}"
+  }
+  stdout { codec => rubydebug }
+}
+```
+
+Start Logstash:
+
+```bash
+./bin/logstash -f apache.conf
+```
+
+---
+
+# **16.4 Configuring Kibana Dashboards**
+
+1. Open Kibana: `http://localhost:5601`
+2. Go to **Stack Management → Index Patterns** → Create index pattern `apache-logs-*`
+3. Visualize logs using **Discover, Visualize, and Dashboard** tabs
+
+**Example dashboards:**
+
+* HTTP status codes over time
+* Top client IPs accessing server
+* Response time metrics
+
+---
+
+# **16.5 Using Beats to Ship Logs**
+
+**Step 1: Install Filebeat**
+
+```bash
+wget https://artifacts.elastic.co/downloads/beats/filebeat/filebeat-8.8.1-linux-x86_64.tar.gz
+tar -xzf filebeat-8.8.1-linux-x86_64.tar.gz
+cd filebeat-8.8.1
+```
+
+**Step 2: Configure Filebeat to ship logs**
+
+Edit `filebeat.yml`:
+
+```yaml
+filebeat.inputs:
+- type: log
+  paths:
+    - /var/log/syslog
+
+output.elasticsearch:
+  hosts: ["localhost:9200"]
+```
+
+Start Filebeat:
+
+```bash
+./filebeat -e
+```
+
+* Logs now flow from your servers into Elasticsearch and can be visualized in Kibana.
+
+---
+
+# **16.6 Centralized Logging in Kubernetes**
+
+1. Deploy **Filebeat or Fluentd** as DaemonSet in the cluster
+2. Ship logs from all pods to Elasticsearch
+3. Visualize microservices logs in **Kibana dashboards**
+4. Integrate with **Alerting tools** like Grafana and Prometheus for monitoring anomalies
+
+---
+
+# **16.7 Best Practices for Logging**
+
+1. **Centralize all logs** (application, container, OS)
+2. **Use structured logging** (JSON format preferred)
+3. **Rotate logs** to prevent disk overflow
+4. **Use tags and metadata** for easier filtering
+5. **Set up alerts** for critical errors
+
+---
+
+# **16.8 Summary of Chapter 16**
+
+By completing this chapter, you can:
+
+* Set up **ELK stack** for centralized logging
+* Ingest, parse, and store logs with **Logstash and Beats**
+* Visualize logs in **Kibana dashboards**
+* Apply logging strategies in **Kubernetes and microservices environments**
+* Monitor applications effectively and respond to errors proactively
+
+---
+## **CHAPTER 17 – FINAL CAPSTONE PROJECT: FULL DEVOPS PIPELINE IMPLEMENTATION**
+
+---
+
+# **17.1 Introduction**
+
+The **Final Capstone Project** consolidates all skills learned throughout the DevOps internship. It involves designing, deploying, and managing a **full-fledged CI/CD pipeline** for a multi-tier application in a **cloud environment** using Git, Docker, Kubernetes, Jenkins, Terraform, ELK, Prometheus, Grafana, and monitoring tools.
+
+**Objectives:**
+
+1. Deploy a multi-tier application (frontend, backend, database)
+2. Implement **CI/CD pipelines** for automation
+3. Configure **infrastructure as code (IaC)** using Terraform
+4. Set up **container orchestration** with Kubernetes
+5. Integrate **monitoring, logging, and alerts**
+6. Implement **deployment strategies** (Blue/Green, Canary, A/B)
+
+---
+
+# **17.2 Project Overview**
+
+**Application Stack:**
+
+| Component        | Technology                                  |
+| ---------------- | ------------------------------------------- |
+| Frontend         | React / Angular                             |
+| Backend          | Node.js / .NET / Spring Boot                |
+| Database         | MySQL / PostgreSQL / Oracle                 |
+| Containerization | Docker                                      |
+| Orchestration    | Kubernetes (EKS / Minikube / Kind)          |
+| CI/CD            | Jenkins / GitHub Actions / ArgoCD           |
+| Monitoring       | Prometheus, Grafana, Alertmanager           |
+| Logging          | ELK Stack (Elasticsearch, Logstash, Kibana) |
+
+---
+
+# **17.3 Step 1 – Version Control Setup (Git)**
+
+1. Create a **single Git repository** on GitHub/GitLab/Gitea
+2. Clone repo locally:
+
+```bash
+git clone git@github.com:username/devops-capstone.git
+```
+
+3. Push multiple project components (frontend, backend, Terraform scripts, Kubernetes manifests)
+4. Use **branches for features**: `feature/login`, `feature/studentapp`
+5. Merge changes via **Pull Requests / Merge Requests**
+
+---
+
+# **17.4 Step 2 – Containerization with Docker**
+
+1. Create Dockerfiles for each component:
+
+**Backend Dockerfile Example:**
+
+```dockerfile
+FROM node:16
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+EXPOSE 3000
+CMD ["node", "server.js"]
+```
+
+2. Build Docker images:
+
+```bash
+docker build -t username/backend:1.0 .
+docker build -t username/frontend:1.0 .
+```
+
+3. Push images to **Docker Hub**:
+
+```bash
+docker push username/backend:1.0
+docker push username/frontend:1.0
+```
+
+---
+
+# **17.5 Step 3 – Kubernetes Deployment**
+
+1. Create namespaces:
+
+```bash
+kubectl create namespace devops-capstone
+```
+
+2. Deploy backend, frontend, and database:
+
+```bash
+kubectl apply -f k8s/backend-deployment.yml -n devops-capstone
+kubectl apply -f k8s/frontend-deployment.yml -n devops-capstone
+kubectl apply -f k8s/db-deployment.yml -n devops-capstone
+```
+
+3. Expose services using **LoadBalancer or NodePort**
+4. Create **Ingress** for external access
+
+---
+
+# **17.6 Step 4 – CI/CD Pipeline with Jenkins**
+
+**Jenkins Pipeline Steps:**
+
+1. Pull source code from Git
+2. Build application artifacts:
+
+* Maven for Java
+* npm for Node.js
+* dotnet for .NET
+
+3. Build Docker images
+4. Push Docker images to Docker Hub
+5. Deploy/Update Kubernetes cluster
+
+**Pipeline Example (Declarative):**
+
+```groovy
+pipeline {
+  agent any
+  stages {
+    stage('Checkout') { steps { git 'git@github.com:username/devops-capstone.git' } }
+    stage('Build') { steps { sh 'npm install && npm run build' } }
+    stage('Docker Build') { steps { sh 'docker build -t username/frontend:1.0 .' } }
+    stage('Push') { steps { sh 'docker push username/frontend:1.0' } }
+    stage('Deploy') { steps { sh 'kubectl apply -f k8s/' } }
+  }
+}
+```
+
+---
+
+# **17.7 Step 5 – Infrastructure as Code (Terraform)**
+
+1. Create **Terraform scripts** to provision AWS resources:
+
+* EC2 instances
+* S3 buckets (for artifacts)
+* VPC, Subnets, Security Groups
+* RDS / Database
+
+2. Initialize Terraform and apply:
+
+```bash
+terraform init
+terraform plan
+terraform apply
+```
+
+3. Enable **remote state storage** in S3 with **DynamoDB state locking**
+
+---
+
+# **17.8 Step 6 – Monitoring & Logging**
+
+1. Deploy **Prometheus and Grafana** in Kubernetes
+2. Configure **metrics collection** from pods and nodes
+3. Deploy **ELK stack** to centralize logs
+4. Set **alerts** in Prometheus or Alertmanager for CPU, Memory, or Application Errors
+5. Create **Grafana dashboards** for real-time visualization
+
+---
+
+# **17.9 Step 7 – Advanced Deployment Strategies**
+
+1. Implement **Blue/Green Deployment** for frontend updates
+2. Implement **Canary Deployment** for backend API changes
+3. Implement **A/B Testing** for new features
+
+* Use **Jenkins or ArgoCD pipelines** to automate the deployments
+
+---
+
+# **17.10 Step 8 – Testing & Validation**
+
+1. Test endpoints with **Postman / curl**
+2. Validate service health via Kubernetes:
+
+```bash
+kubectl get pods -n devops-capstone
+kubectl get svc -n devops-capstone
+```
+
+3. Verify logs in **Kibana**
+4. Validate metrics in **Grafana dashboards**
+
+---
+
+# **17.11 Step 9 – Rollback & Disaster Recovery**
+
+* Use **previous Docker images** for rollback:
+
+```bash
+kubectl set image deployment/backend backend=username/backend:0.9 -n devops-capstone
+```
+
+* Use **Terraform destroy/apply** for infrastructure recovery
+* Backup **databases and S3 artifacts** regularly
+
+---
+
+# **17.12 Summary of Capstone Project**
+
+By completing the Capstone Project, you can:
+
+* Build a **production-ready DevOps pipeline**
+* Apply **containerization, orchestration, CI/CD, and IaC**
+* Integrate **monitoring, logging, and alerting**
+* Deploy using **advanced strategies** for zero-downtime releases
+* Handle **real-world multi-tier applications**
+
+---
+## **CHAPTER 18 – DEVOPS BEST PRACTICES & INTERVIEW PREPARATION**
+
+---
+
+# **18.1 Introduction**
+
+This chapter focuses on **best practices, tips, and preparation strategies** for DevOps roles. It helps consolidate your skills, ensures industry-standard approaches, and prepares you for **interviews and job applications** as a Platform or DevOps Engineer.
+
+---
+
+# **18.2 DevOps Best Practices**
+
+### **1. Version Control**
+
+* Always use **Git** for all projects.
+* Follow **branching strategies**: feature branches, release branches, and main/master.
+* Use **Pull Requests / Merge Requests** for code review.
+* Keep **commit messages clear and descriptive**.
+
+### **2. CI/CD**
+
+* Automate everything from **build, test, and deployment**.
+* Use **pipelines** for each microservice.
+* Enable **automated rollback** in case of failure.
+* Maintain **artifacts in S3 or Nexus** for reproducibility.
+
+### **3. Containerization**
+
+* Use **Docker images** with minimal layers for faster builds.
+* Tag images with **version numbers** for rollback.
+* Avoid using **latest** tag in production.
+
+### **4. Orchestration**
+
+* Use Kubernetes for **scalability, availability, and resilience**.
+* Properly **namespace and label your resources**.
+* Implement **ReplicaSets, StatefulSets, DaemonSets** as needed.
+* Use **Ingress and Service objects** to manage traffic.
+
+### **5. Infrastructure as Code (IaC)**
+
+* Use Terraform or CloudFormation for **repeatable deployments**.
+* Keep code in **Git repository**.
+* Enable **remote state and state locking** for collaboration.
+* Modularize Terraform code for **reusability**.
+
+### **6. Monitoring & Logging**
+
+* Centralize logs using **ELK Stack**.
+* Monitor metrics using **Prometheus and Grafana**.
+* Set **alerts** for CPU, memory, and service downtime.
+* Maintain dashboards for **real-time insights**.
+
+### **7. Security**
+
+* Never store credentials in plain text.
+* Use **Secret Managers** (AWS Secrets Manager, Vault).
+* Apply **least privilege** principle in IAM roles.
+* Scan Docker images using **Trivy / Clair** for vulnerabilities.
+
+### **8. Deployment Strategies**
+
+* Use **Blue/Green** or **Canary Deployments** for production.
+* Use **A/B Testing** for feature rollout.
+* Implement **rolling updates** for zero downtime.
+
+### **9. Documentation**
+
+* Maintain **README files** for each project.
+* Document **architecture, CI/CD flows, and monitoring dashboards**.
+* Version documentation alongside the code.
+
+---
+
+# **18.3 DevOps Interview Preparation**
+
+### **Technical Topics to Focus On**
+
+* **Git & Version Control**
+* **Docker & Kubernetes**
+* **Jenkins / CI-CD Pipelines**
+* **Terraform & IaC**
+* **Cloud Platforms**: AWS, Azure, GCP basics
+* **Monitoring & Logging**: Prometheus, Grafana, ELK
+* **Networking basics**: DNS, Load Balancer, Ports, VPC
+* **Security basics**: IAM, Secrets, SSL/TLS
+
+### **Behavioral Questions**
+
+* “Explain a DevOps project you worked on.”
+* “How do you handle deployment failures?”
+* “Describe a situation where monitoring helped prevent a production issue.”
+
+### **Sample Technical Questions**
+
+1. How do you implement zero-downtime deployment in Kubernetes?
+2. Explain how you configure Jenkins pipeline for microservices.
+3. What is the difference between StatefulSet and Deployment in Kubernetes?
+4. How would you monitor application health in production?
+5. How does Terraform remote state work and why is it important?
+
+### **Hands-on Questions**
+
+* Write a Dockerfile for a Node.js application.
+* Deploy a multi-tier app in Kubernetes.
+* Write a Jenkinsfile to automate build and deployment.
+* Configure Prometheus alert for high CPU utilization.
+
+---
+
+# **18.4 Tips for Resume & Portfolio**
+
+1. **Highlight Key Skills**
+
+   * Git, Docker, Kubernetes, Jenkins, Terraform, AWS, CI/CD, Monitoring.
+2. **Include Capstone Project**
+
+   * Describe **multi-tier deployment, CI/CD, monitoring, and rollback strategy**.
+3. **Show Metrics**
+
+   * Number of containers deployed, services monitored, pipelines created.
+4. **Mention Certifications (Optional)**
+
+   * Docker Certified Associate, CKAD, AWS Certified DevOps Engineer.
+
+---
+
+# **18.5 Summary of Chapter 18**
+
+By following this chapter, you will:
+
+* Learn **industry-standard DevOps practices**
+* Be prepared for **technical and behavioral interviews**
+* Build a **strong resume and portfolio** to showcase your skills
+* Be ready for **real-world Platform Engineer or DevOps roles**
+
+---
